@@ -77,9 +77,9 @@ namespace ProfileHop
 
                     if (command == "GET_ACTIVE_BROWSER")
                     {
-                        string path = _getActiveBrowserPath();
-                        ConfigManager.LogDebug($"IPC Server: Sending active browser path: '{path}'");
-                        WriteLine(serverStream, path);
+                        string payload = _getActiveBrowserPath();
+                        ConfigManager.LogDebug($"IPC Server: Sending active browser payload: '{payload}'");
+                        WriteLine(serverStream, payload);
                         ConfigManager.LogDebug("IPC Server: Response sent successfully.");
                     }
                 }

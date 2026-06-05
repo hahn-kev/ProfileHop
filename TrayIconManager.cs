@@ -172,8 +172,8 @@ namespace ProfileHop
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING | NativeMethods.MF_DISABLED, (IntPtr)ID_TITLE, "ProfileHop Browser Router");
             
             // Active Browser Indicator
-            string activeBrowser = _tracker.CurrentActiveBrowser;
-            string activeText = string.IsNullOrEmpty(activeBrowser) ? "None (Fallback)" : activeBrowser;
+            ActiveBrowserInfo activeBrowser = _tracker.CurrentActiveBrowser;
+            string activeText = string.IsNullOrEmpty(activeBrowser.DisplayName) ? "None (Fallback)" : activeBrowser.DisplayName;
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING | NativeMethods.MF_DISABLED, (IntPtr)ID_ACTIVE_BROWSER, $"Active: {activeText}");
             
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_SEPARATOR, IntPtr.Zero, "");

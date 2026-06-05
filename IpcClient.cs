@@ -7,7 +7,18 @@ namespace ProfileHop
 {
     public static class IpcClient
     {
-        public static string? GetActiveBrowserPath(int timeoutMs = 250)
+        public static ActiveBrowserLaunchInfo? GetActiveBrowser(int timeoutMs = 250)
+        {
+            string? payload = GetActiveBrowserPayload(timeoutMs);
+            if (payload == null)
+            {
+                return null;
+            }
+
+            return ActiveBrowserInfo.ParseIpcPayload(payload);
+        }
+
+        public static string? GetActiveBrowserPayload(int timeoutMs = 250)
         {
             string pipeName = $"ProfileHopPipe_{Environment.UserName}";
             try

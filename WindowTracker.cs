@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using System.Text;
 using System.Threading;
 
 namespace ProfileHop
@@ -8,19 +6,26 @@ namespace ProfileHop
     public class WindowTracker
     {
         private readonly AppConfig _config;
-        private readonly Action<string> _onActiveBrowserChanged;
-        private string _currentActiveBrowser;
+        private readonly Action<ActiveBrowserInfo> _onActiveBrowserChanged;
+        private ActiveBrowserInfo _currentActiveBrowser;
         private Thread? _thread;
         private bool _stopRequested;
 
-        public WindowTracker(AppConfig config, Action<string> onActiveBrowserChanged)
+        public WindowTracker(AppConfig config, Action<ActiveBrowserInfo> onActiveBrowserChanged)
         {
             _config = config;
             _onActiveBrowserChanged = onActiveBrowserChanged;
-            _currentActiveBrowser = config.DefaultBrowser;
+
+            var defaultBrowser = config.Browsers.Find(b =>
+                string.Equals(b.ProcessName, config.DefaultBrowser, StringComparison.OrdinalIgnoreCase))
+                ?? (config.Browsers.Count > 0 ? config.Browsers[0] : null);
+
+            _currentActiveBrowser = defaultBrowser != null
+                ? CreateBrowserInfo(defaultBrowser, string.Empty)
+                : new ActiveBrowserInfo();
         }
 
-        public string CurrentActiveBrowser => _currentActiveBrowser;
+        public ActiveBrowserInfo CurrentActiveBrowser => _currentActiveBrowser;
 
         public void Start()
         {
@@ -48,27 +53,10 @@ namespace ProfileHop
                     IntPtr hwnd = NativeMethods.GetForegroundWindow();
                     if (hwnd != IntPtr.Zero)
                     {
-                        uint pid;
-                        NativeMethods.GetWindowThreadProcessId(hwnd, out pid);
+                        NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
                         if (pid != 0)
                         {
-                            string? processName = GetProcessName(pid);
-                            if (!string.IsNullOrEmpty(processName))
-                            {
-                                // Check if this matches one of our configured browsers
-                                foreach (var browser in _config.Browsers)
-                                {
-                                    if (string.Equals(browser.ProcessName, processName, StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        if (!string.Equals(_currentActiveBrowser, browser.ProcessName, StringComparison.OrdinalIgnoreCase))
-                                        {
-                                            _currentActiveBrowser = browser.ProcessName;
-                                            _onActiveBrowserChanged(_currentActiveBrowser);
-                                        }
-                                        break;
-                                    }
-                                }
-                            }
+                            UpdateFromProcess(pid);
                         }
                     }
                 }
@@ -77,38 +65,57 @@ namespace ProfileHop
                     ConfigManager.LogDebug($"WindowTracker loop error: {ex.Message}");
                 }
 
-                Thread.Sleep(200); // Poll every 200ms
+                Thread.Sleep(200);
             }
         }
 
-        private string? GetProcessName(uint pid)
+        private void UpdateFromProcess(uint pid)
         {
-            IntPtr hProcess = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
-            if (hProcess == IntPtr.Zero)
+            string? processName = ProcessHelper.GetProcessName(pid);
+            if (string.IsNullOrEmpty(processName))
             {
-                return null;
+                return;
             }
 
-            try
+            foreach (var browser in _config.Browsers)
             {
-                var sb = new StringBuilder(1024);
-                uint size = (uint)sb.Capacity;
-                if (NativeMethods.QueryFullProcessImageName(hProcess, 0, sb, ref size))
+                if (!string.Equals(browser.ProcessName, processName, StringComparison.OrdinalIgnoreCase))
                 {
-                    string fullPath = sb.ToString();
-                    return Path.GetFileNameWithoutExtension(fullPath);
+                    continue;
                 }
+
+                string launchArguments = ResolveLaunchArguments(pid, browser.ProcessName);
+                var activeBrowser = CreateBrowserInfo(browser, launchArguments);
+
+                if (!_currentActiveBrowser.Matches(activeBrowser))
+                {
+                    _currentActiveBrowser = activeBrowser;
+                    _onActiveBrowserChanged(_currentActiveBrowser);
+                }
+
+                return;
             }
-            catch (Exception ex)
+        }
+
+        private static string ResolveLaunchArguments(uint pid, string processName)
+        {
+            if (!string.Equals(processName, "firefox", StringComparison.OrdinalIgnoreCase))
             {
-                ConfigManager.LogDebug($"GetProcessName error for PID {pid}: {ex.Message}");
-            }
-            finally
-            {
-                NativeMethods.CloseHandle(hProcess);
+                return string.Empty;
             }
 
-            return null;
+            return ProcessHelper.ResolveFirefoxLaunchArguments(pid);
+        }
+
+        private static ActiveBrowserInfo CreateBrowserInfo(BrowserInfo browser, string launchArguments)
+        {
+            return new ActiveBrowserInfo
+            {
+                ProcessName = browser.ProcessName,
+                ExecutablePath = browser.ExecutablePath,
+                LaunchArguments = launchArguments,
+                DisplayName = ProcessHelper.BuildDisplayName(browser.Name, launchArguments)
+            };
         }
     }
 }

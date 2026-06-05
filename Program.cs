@@ -107,48 +107,53 @@ namespace ProfileHop
 
             tracker = new WindowTracker(config, (activeBrowser) =>
             {
-                ConfigManager.LogDebug($"Active browser changed to: {activeBrowser}");
+                ConfigManager.LogDebug(
+                    $"Active browser changed to: {activeBrowser.DisplayName} (args: '{activeBrowser.LaunchArguments}')");
             });
 
             server = new IpcServer(() =>
             {
-                // Fetch current active browser executable path
-                string activeName = tracker.CurrentActiveBrowser;
-                BrowserInfo? activeBrowser = null;
+                ActiveBrowserInfo activeBrowser = tracker.CurrentActiveBrowser;
 
-                if (!string.IsNullOrEmpty(activeName))
+                if (!string.IsNullOrEmpty(activeBrowser.ExecutablePath) && File.Exists(activeBrowser.ExecutablePath))
                 {
-                    activeBrowser = config.Browsers.Find(b => string.Equals(b.ProcessName, activeName, StringComparison.OrdinalIgnoreCase));
+                    return activeBrowser.ToIpcPayload();
                 }
 
-                if (activeBrowser == null && !string.IsNullOrEmpty(config.DefaultBrowser))
+                BrowserInfo? fallback = config.Browsers.Find(b =>
+                    string.Equals(b.ProcessName, config.DefaultBrowser, StringComparison.OrdinalIgnoreCase));
+
+                if (fallback == null && config.Browsers.Count > 0)
                 {
-                    activeBrowser = config.Browsers.Find(b => string.Equals(b.ProcessName, config.DefaultBrowser, StringComparison.OrdinalIgnoreCase));
+                    fallback = config.Browsers[0];
                 }
 
-                if (activeBrowser == null && config.Browsers.Count > 0)
+                if (fallback != null)
                 {
-                    activeBrowser = config.Browsers[0];
-                }
-
-                if (activeBrowser != null)
-                {
-                    if (File.Exists(activeBrowser.ExecutablePath))
+                    if (File.Exists(fallback.ExecutablePath))
                     {
-                        return activeBrowser.ExecutablePath;
+                        return new ActiveBrowserInfo
+                        {
+                            ProcessName = fallback.ProcessName,
+                            ExecutablePath = fallback.ExecutablePath,
+                            DisplayName = fallback.Name
+                        }.ToIpcPayload();
                     }
 
-                    // Fallback to first available browser that exists on disk
-                    foreach (var b in config.Browsers)
+                    foreach (var browser in config.Browsers)
                     {
-                        if (File.Exists(b.ExecutablePath))
+                        if (File.Exists(browser.ExecutablePath))
                         {
-                            return b.ExecutablePath;
+                            return new ActiveBrowserInfo
+                            {
+                                ProcessName = browser.ProcessName,
+                                ExecutablePath = browser.ExecutablePath,
+                                DisplayName = browser.Name
+                            }.ToIpcPayload();
                         }
                     }
                 }
 
-                // Ultimate fallback
                 return Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe");
             });
 
@@ -202,9 +207,9 @@ namespace ProfileHop
             Console.WriteLine($"ProfileHop: Routing URL '{url}'");
             Console.WriteLine("ProfileHop: Querying active browser via Named Pipe IPC...");
 
-            string? browserPath = IpcClient.GetActiveBrowserPath(150);
+            ActiveBrowserLaunchInfo? activeBrowser = IpcClient.GetActiveBrowser(150);
 
-            if (browserPath == null)
+            if (activeBrowser == null)
             {
                 Console.WriteLine("ProfileHop: IPC query timed out or background service is not running.");
                 // Background service is not running. Let's start it.
@@ -220,8 +225,8 @@ namespace ProfileHop
                     for (int i = 0; i < 10; i++)
                     {
                         Thread.Sleep(100);
-                        browserPath = IpcClient.GetActiveBrowserPath(100);
-                        if (browserPath != null)
+                        activeBrowser = IpcClient.GetActiveBrowser(100);
+                        if (activeBrowser != null)
                         {
                             Console.WriteLine($"ProfileHop: Connected to newly started background service after {i + 1} attempts.");
                             break;
@@ -237,11 +242,12 @@ namespace ProfileHop
             }
             else
             {
-                Console.WriteLine($"ProfileHop: IPC Success. Received active browser path: '{browserPath}'");
+                Console.WriteLine(
+                    $"ProfileHop: IPC Success. Received active browser path: '{activeBrowser.Value.ExecutablePath}', args: '{activeBrowser.Value.LaunchArguments}'");
             }
 
             // Fallback: If it's still null, load config and find a default browser locally
-            if (browserPath == null)
+            if (activeBrowser == null)
             {
                 Console.WriteLine("ProfileHop: Could not connect to background service. Falling back to local configuration...");
                 var config = ConfigManager.LoadOrCreate();
@@ -252,13 +258,13 @@ namespace ProfileHop
                     fallback = config.Browsers[0];
                 }
 
+                string browserPath = string.Empty;
                 if (fallback != null && File.Exists(fallback.ExecutablePath))
                 {
                     browserPath = fallback.ExecutablePath;
                 }
                 else
                 {
-                    // Scan list for any existing browser
                     foreach (var b in config.Browsers)
                     {
                         if (File.Exists(b.ExecutablePath))
@@ -269,24 +275,28 @@ namespace ProfileHop
                     }
                 }
 
-                if (browserPath == null)
+                if (string.IsNullOrEmpty(browserPath))
                 {
-                    // Absolute fallback to MS Edge
                     browserPath = Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe");
                 }
-                
+
+                activeBrowser = new ActiveBrowserLaunchInfo(browserPath, string.Empty);
                 Console.WriteLine($"ProfileHop: Local fallback resolved browser path to: '{browserPath}'");
             }
+
+            string resolvedPath = activeBrowser.Value.ExecutablePath;
+            string launchArguments = activeBrowser.Value.LaunchArguments;
 
             // Launch the browser with the URL
             try
             {
-                Console.WriteLine($"ProfileHop: Launching: '{browserPath}' with URL: '{url}'");
-                Process.Start(new ProcessStartInfo(browserPath, $"\"{url}\"") { UseShellExecute = true });
+                string processArguments = BuildBrowserArguments(launchArguments, url);
+                Console.WriteLine($"ProfileHop: Launching: '{resolvedPath}' with arguments: '{processArguments}'");
+                Process.Start(new ProcessStartInfo(resolvedPath, processArguments) { UseShellExecute = true });
             }
             catch (Exception ex)
             {
-                string err = $"Failed to open URL in browser '{browserPath}': {ex.Message}";
+                string err = $"Failed to open URL in browser '{resolvedPath}': {ex.Message}";
                 Console.WriteLine($"ProfileHop: Error: {err}");
                 ConfigManager.LogDebug(err);
                 
@@ -301,6 +311,16 @@ namespace ProfileHop
                     // Ignore
                 }
             }
+        }
+
+        private static string BuildBrowserArguments(string launchArguments, string url)
+        {
+            if (string.IsNullOrWhiteSpace(launchArguments))
+            {
+                return $"\"{url}\"";
+            }
+
+            return $"{launchArguments} \"{url}\"";
         }
 
         public static void RegisterApp()
