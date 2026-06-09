@@ -126,9 +126,15 @@ namespace ProfileHop
         public static string ResolveFirefoxLaunchArguments(uint pid)
         {
             uint currentPid = pid;
+            var checkedPids = new HashSet<uint>();
 
             while (currentPid != 0)
             {
+                if (!checkedPids.Add(currentPid))
+                {
+                    break;
+                }
+
                 string? name = GetProcessName(currentPid);
                 if (!string.Equals(name, "firefox", StringComparison.OrdinalIgnoreCase))
                 {
