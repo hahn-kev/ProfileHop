@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 
 namespace ProfileHop
 {
@@ -8,13 +7,13 @@ namespace ProfileHop
         private readonly AppConfig _config;
         private readonly Action<ActiveBrowserInfo> _onActiveBrowserChanged;
         private ActiveBrowserInfo _currentActiveBrowser;
-        private Thread? _thread;
-        private bool _stopRequested;
+        private readonly IWindowTrackingStrategy _trackingStrategy;
 
-        public WindowTracker(AppConfig config, Action<ActiveBrowserInfo> onActiveBrowserChanged)
+        public WindowTracker(AppConfig config, Action<ActiveBrowserInfo> onActiveBrowserChanged, IWindowTrackingStrategy? trackingStrategy = null)
         {
             _config = config;
             _onActiveBrowserChanged = onActiveBrowserChanged;
+            _trackingStrategy = trackingStrategy ?? new PollingWindowTrackingStrategy();
 
             var defaultBrowser = config.Browsers.Find(b =>
                 string.Equals(b.ProcessName, config.DefaultBrowser, StringComparison.OrdinalIgnoreCase))
@@ -29,44 +28,12 @@ namespace ProfileHop
 
         public void Start()
         {
-            _stopRequested = false;
-            _thread = new Thread(TrackLoop)
-            {
-                IsBackground = true,
-                Name = "ProfileHopWindowTracker"
-            };
-            _thread.Start();
+            _trackingStrategy.Start(UpdateFromProcess);
         }
 
         public void Stop()
         {
-            _stopRequested = true;
-            _thread?.Join(1000);
-        }
-
-        private void TrackLoop()
-        {
-            while (!_stopRequested)
-            {
-                try
-                {
-                    IntPtr hwnd = NativeMethods.GetForegroundWindow();
-                    if (hwnd != IntPtr.Zero)
-                    {
-                        NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
-                        if (pid != 0)
-                        {
-                            UpdateFromProcess(pid);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ConfigManager.LogDebug($"WindowTracker loop error: {ex.Message}");
-                }
-
-                Thread.Sleep(200);
-            }
+            _trackingStrategy.Stop();
         }
 
         private void UpdateFromProcess(uint pid)

@@ -48,9 +48,15 @@ Contains P/Invoke declarations for Windows APIs used:
 
 #### [NEW] [WindowTracker.cs](file:///c:/dev/ProfileHop/WindowTracker.cs)
 Performs active window tracking.
-- Runs a background thread polling `GetForegroundWindow` every 200ms.
+- Delegates window tracking to a pluggable tracking strategy (defaults to `PollingWindowTrackingStrategy`).
 - Checks if the focused window process name matches a configured browser.
 - Updates the "most recently active browser" state.
+
+#### [NEW] [IWindowTrackingStrategy.cs](file:///c:/dev/ProfileHop/IWindowTrackingStrategy.cs)
+Defines the interface for pluggable window tracking strategies.
+
+#### [NEW] [PollingWindowTrackingStrategy.cs](file:///c:/dev/ProfileHop/PollingWindowTrackingStrategy.cs)
+Implements the window tracking strategy by polling the active window in a loop.
 
 #### [NEW] [TrayIconManager.cs](file:///c:/dev/ProfileHop/TrayIconManager.cs)
 Creates the system tray icon using raw Win32 APIs (fully AOT compatible with no WinForms/WPF overhead).
