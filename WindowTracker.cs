@@ -13,7 +13,19 @@ namespace ProfileHop
         {
             _config = config;
             _onActiveBrowserChanged = onActiveBrowserChanged;
-            _trackingStrategy = trackingStrategy ?? new PollingWindowTrackingStrategy();
+            
+            if (trackingStrategy != null)
+            {
+                _trackingStrategy = trackingStrategy;
+            }
+            else if (string.Equals(config.TrackingStrategy, "Polling", StringComparison.OrdinalIgnoreCase))
+            {
+                _trackingStrategy = new PollingWindowTrackingStrategy();
+            }
+            else
+            {
+                _trackingStrategy = new HookWindowTrackingStrategy();
+            }
 
             var defaultBrowser = config.Browsers.Find(b =>
                 string.Equals(b.ProcessName, config.DefaultBrowser, StringComparison.OrdinalIgnoreCase))

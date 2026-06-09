@@ -38,6 +38,7 @@ The entry point of the application. It parses arguments to delegate tasks:
 #### [NEW] [Config.cs](file:///c:/dev/ProfileHop/Config.cs)
 Manages the configuration file stored in `%APPDATA%\ProfileHop\config.json`.
 - Features smart auto-detection of common browsers (Chrome, Edge, Firefox, Brave, Vivaldi, Opera, Zen).
+- Supports configuring the tracking strategy via `TrackingStrategy` (defaults to `"Hook"`).
 - Implements source-generated JSON serialization to be fully compatible with Native AOT compilation.
 
 #### [NEW] [NativeMethods.cs](file:///c:/dev/ProfileHop/NativeMethods.cs)
@@ -48,7 +49,7 @@ Contains P/Invoke declarations for Windows APIs used:
 
 #### [NEW] [WindowTracker.cs](file:///c:/dev/ProfileHop/WindowTracker.cs)
 Performs active window tracking.
-- Delegates window tracking to a pluggable tracking strategy (defaults to `PollingWindowTrackingStrategy`).
+- Delegates window tracking to a pluggable tracking strategy (defaults to `HookWindowTrackingStrategy`).
 - Checks if the focused window process name matches a configured browser.
 - Updates the "most recently active browser" state.
 
@@ -57,6 +58,9 @@ Defines the interface for pluggable window tracking strategies.
 
 #### [NEW] [PollingWindowTrackingStrategy.cs](file:///c:/dev/ProfileHop/PollingWindowTrackingStrategy.cs)
 Implements the window tracking strategy by polling the active window in a loop.
+
+#### [NEW] [HookWindowTrackingStrategy.cs](file:///c:/dev/ProfileHop/HookWindowTrackingStrategy.cs)
+Implements the active window tracking strategy using `SetWinEventHook` to listen for `EVENT_SYSTEM_FOREGROUND` natively without polling or WPF dependencies.
 
 #### [NEW] [TrayIconManager.cs](file:///c:/dev/ProfileHop/TrayIconManager.cs)
 Creates the system tray icon using raw Win32 APIs (fully AOT compatible with no WinForms/WPF overhead).

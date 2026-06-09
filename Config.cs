@@ -17,6 +17,7 @@ namespace ProfileHop
     {
         public List<BrowserInfo> Browsers { get; set; } = new();
         public string DefaultBrowser { get; set; } = string.Empty;
+        public string TrackingStrategy { get; set; } = "Hook";
     }
 
     [JsonSourceGenerationOptions(WriteIndented = true)]
