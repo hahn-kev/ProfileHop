@@ -19,6 +19,7 @@ namespace ProfileHop
                 Name = "ProfileHopWindowTracker"
             };
             _thread.Start();
+            ConfigManager.LogDebug("Started PollingWindowTrackingStrategy.");
         }
 
         public void Stop()

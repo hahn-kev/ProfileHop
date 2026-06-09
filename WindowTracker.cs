@@ -40,7 +40,7 @@ namespace ProfileHop
 
         public void Start()
         {
-            _trackingStrategy.Start(UpdateFromProcess);
+            _trackingStrategy.Start((pid) => Task.Run(() => UpdateFromProcess(pid)));
         }
 
         public void Stop()
@@ -62,8 +62,9 @@ namespace ProfileHop
                 {
                     continue;
                 }
-
+                
                 string launchArguments = ResolveLaunchArguments(pid, browser.ProcessName);
+                
                 var activeBrowser = CreateBrowserInfo(browser, launchArguments);
 
                 if (!_currentActiveBrowser.Matches(activeBrowser))

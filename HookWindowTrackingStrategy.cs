@@ -45,6 +45,7 @@ namespace ProfileHop
                     _onActiveWindowChanged?.Invoke(pid);
                 }
             }
+            ConfigManager.LogDebug("Started HookWindowTrackingStrategy.");
         }
 
         public void Stop()
