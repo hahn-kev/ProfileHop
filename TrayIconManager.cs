@@ -23,6 +23,8 @@ namespace ProfileHop
         private const int ID_REGISTER = 1004;
         private const int ID_UNREGISTER = 1005;
         private const int ID_EXIT = 1006;
+        private const int ID_REGISTER_STARTUP = 1007;
+        private const int ID_UNREGISTER_STARTUP = 1008;
 
         public TrayIconManager(WindowTracker tracker, Action onExit)
         {
@@ -183,6 +185,8 @@ namespace ProfileHop
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING, (IntPtr)ID_OPEN_LOG, "View Debug Log");
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING, (IntPtr)ID_REGISTER, "Register Default App Capability");
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING, (IntPtr)ID_UNREGISTER, "Unregister Capability");
+            NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING, (IntPtr)ID_REGISTER_STARTUP, "Launch at Startup");
+            NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING, (IntPtr)ID_UNREGISTER_STARTUP, "Disable Startup");
             
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_SEPARATOR, IntPtr.Zero, "");
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING, (IntPtr)ID_EXIT, "Exit");
@@ -247,6 +251,16 @@ namespace ProfileHop
                     {
                         ShowBalloonNotification("Unregistration Error", ex.Message);
                     }
+                    break;
+
+                case ID_REGISTER_STARTUP:
+                    Program.RegisterStartup();
+                    ShowBalloonNotification("ProfileHop Startup", "Registered to launch at startup.");
+                    break;
+
+                case ID_UNREGISTER_STARTUP:
+                    Program.UnregisterStartup();
+                    ShowBalloonNotification("ProfileHop Startup", "Unregistered from startup.");
                     break;
 
                 case ID_EXIT:

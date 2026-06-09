@@ -378,5 +378,24 @@ namespace ProfileHop
             // Notify shell that associations have changed
             NativeMethods.SHChangeNotify(NativeMethods.SHCNE_ASSOCCHANGED, NativeMethods.SHCNF_FLUSH, IntPtr.Zero, IntPtr.Zero);
         }
+
+        public static void RegisterStartup()
+        {
+            string exePath = Process.GetCurrentProcess().MainModule?.FileName
+                ?? Path.Combine(AppContext.BaseDirectory, "ProfileHop.exe");
+
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+            {
+                key?.SetValue("ProfileHop", $"\"{exePath}\" --background");
+            }
+        }
+
+        public static void UnregisterStartup()
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+            {
+                key?.DeleteValue("ProfileHop", false);
+            }
+        }
     }
 }
