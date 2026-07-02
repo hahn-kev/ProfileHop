@@ -234,7 +234,7 @@ namespace ProfileHop
                 return browserName;
             }
 
-            string[] args = SplitCommandLine(launchArguments);
+            string[] args = SplitCommandLine(launchArguments, isFullCommandLine: false);
             for (int i = 0; i < args.Length; i++)
             {
                 if ((string.Equals(args[i], "-p", StringComparison.OrdinalIgnoreCase)
@@ -407,7 +407,7 @@ namespace ProfileHop
             return Encoding.Unicode.GetString(commandLineBytes);
         }
 
-        private static string[] SplitCommandLine(string commandLine)
+        internal static string[] SplitCommandLine(string commandLine, bool isFullCommandLine = true)
         {
             var args = new System.Collections.Generic.List<string>();
             var current = new StringBuilder();
@@ -441,7 +441,7 @@ namespace ProfileHop
                 args.Add(current.ToString());
             }
 
-            if (args.Count > 0)
+            if (isFullCommandLine && args.Count > 0)
             {
                 args.RemoveAt(0);
             }

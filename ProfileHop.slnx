@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ProfileHop.csproj" />
+  <Project Path="ProfileHop.Tests\ProfileHop.Tests.csproj" />
+</Solution>
