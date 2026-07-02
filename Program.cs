@@ -109,6 +109,7 @@ namespace ProfileHop
             {
                 ConfigManager.LogDebug(
                     $"Active browser changed to: {activeBrowser.DisplayName} (args: '{activeBrowser.LaunchArguments}')");
+                trayIcon?.UpdateActiveBrowser(activeBrowser);
             });
 
             server = new IpcServer(() =>

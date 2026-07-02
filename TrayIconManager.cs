@@ -86,6 +86,25 @@ namespace ProfileHop
             }
 
             // Add the tray icon
+            ActiveBrowserInfo activeBrowser = _tracker.CurrentActiveBrowser;
+            string activeText;
+            if (string.IsNullOrEmpty(activeBrowser.DisplayName))
+            {
+                activeText = "None (Fallback)";
+            }
+            else
+            {
+                activeText = activeBrowser.DisplayName.Contains('(')
+                    ? activeBrowser.DisplayName
+                    : $"{activeBrowser.DisplayName} (default)";
+            }
+
+            string tipText = $"ProfileHop Browser Router - {activeText}";
+            if (tipText.Length >= 128)
+            {
+                tipText = tipText.Substring(0, 127);
+            }
+
             var nid = new NativeMethods.NOTIFYICONDATA
             {
                 cbSize = (uint)Marshal.SizeOf<NativeMethods.NOTIFYICONDATA>(),
@@ -94,7 +113,7 @@ namespace ProfileHop
                 uFlags = NativeMethods.NIF_MESSAGE | NativeMethods.NIF_ICON | NativeMethods.NIF_TIP,
                 uCallbackMessage = NativeMethods.WM_TRAYICON,
                 hIcon = _hIcon,
-                szTip = "ProfileHop Browser Router"
+                szTip = tipText
             };
 
             NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_ADD, ref nid);
@@ -175,7 +194,17 @@ namespace ProfileHop
             
             // Active Browser Indicator
             ActiveBrowserInfo activeBrowser = _tracker.CurrentActiveBrowser;
-            string activeText = string.IsNullOrEmpty(activeBrowser.DisplayName) ? "None (Fallback)" : activeBrowser.DisplayName;
+            string activeText;
+            if (string.IsNullOrEmpty(activeBrowser.DisplayName))
+            {
+                activeText = "None (Fallback)";
+            }
+            else
+            {
+                activeText = activeBrowser.DisplayName.Contains('(')
+                    ? activeBrowser.DisplayName
+                    : $"{activeBrowser.DisplayName} (default)";
+            }
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING | NativeMethods.MF_DISABLED, (IntPtr)ID_ACTIVE_BROWSER, $"Active: {activeText}");
             
             NativeMethods.AppendMenu(hMenu, NativeMethods.MF_SEPARATOR, IntPtr.Zero, "");
@@ -311,6 +340,40 @@ namespace ProfileHop
                 szInfo = text,
                 szInfoTitle = title,
                 dwInfoFlags = 0x00000001 // NIIF_INFO
+            };
+
+            NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_MODIFY, ref nid);
+        }
+
+        public void UpdateActiveBrowser(ActiveBrowserInfo activeBrowser)
+        {
+            if (_hWnd == IntPtr.Zero) return;
+
+            string activeText;
+            if (string.IsNullOrEmpty(activeBrowser.DisplayName))
+            {
+                activeText = "None (Fallback)";
+            }
+            else
+            {
+                activeText = activeBrowser.DisplayName.Contains('(')
+                    ? activeBrowser.DisplayName
+                    : $"{activeBrowser.DisplayName} (default)";
+            }
+
+            string tipText = $"ProfileHop Browser Router - {activeText}";
+            if (tipText.Length >= 128)
+            {
+                tipText = tipText.Substring(0, 127);
+            }
+
+            var nid = new NativeMethods.NOTIFYICONDATA
+            {
+                cbSize = (uint)Marshal.SizeOf<NativeMethods.NOTIFYICONDATA>(),
+                hWnd = _hWnd,
+                uID = 1,
+                uFlags = NativeMethods.NIF_TIP,
+                szTip = tipText
             };
 
             NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_MODIFY, ref nid);
